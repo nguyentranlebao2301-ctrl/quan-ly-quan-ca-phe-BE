@@ -1,21 +1,38 @@
 {
   "name": "quan-ly-quan-ca-phe-be",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Aura Cafe Backend API (Express.js + Neon Postgres + Socket.IO)",
+  "main": "src/server.js",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:init": "node src/db/init.js",
+    "db:seed": "node src/db/seed.js",
+    "db:setup": "node src/db/init.js && node src/db/seed.js"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nguyentranlebao2301-ctrl/quan-ly-quan-ca-phe-be.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "cafe",
+    "pos",
+    "express",
+    "neon",
+    "postgresql",
+    "socketio"
+  ],
+  "author": "nguyentranlebao2301",
   "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/nguyentranlebao2301-ctrl/quan-ly-quan-ca-phe-be/issues"
-  },
-  "homepage": "https://github.com/nguyentranlebao2301-ctrl/quan-ly-quan-ca-phe-be#readme"
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.16.0",
+    "socket.io": "^4.8.1"
+  }
 }
