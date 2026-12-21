@@ -4,6 +4,7 @@ import { optionalAuth, requireRole } from '../middleware/auth.js';
 import { getRankInfo } from '../utils/rank.js';
 import { getHourlyFlashSale } from '../utils/flashSale.js';
 import { finalizeOrderPayment } from '../utils/orderFinalize.js';
+import { canAccessOrder, isStaffUser } from '../utils/orderAccess.js';
 
 const router = Router();
 
@@ -547,11 +548,7 @@ router.post('/:id/confirm-payment', optionalAuth, async (req, res, next) => {
     const hd = hdRows[0];
     if (!hd) return res.status(404).json({ message: 'Không tìm thấy hóa đơn!' });
 
-    const isStaff = req.user && ['Admin', 'Employee'].includes(req.user.vai_tro);
-    const isOwner =
-      (req.user && hd.ma_nguoi_dung === req.user.ma_nguoi_dung) ||
-      (req.guestSessionId && hd.guest_session_id === req.guestSessionId);
-    if (!isStaff && !isOwner) {
+    if (!canAccessOrder(req, hd)) {
       return res.status(403).json({ message: 'Bạn không có quyền xác nhận thanh toán đơn này!' });
     }
 
@@ -584,11 +581,8 @@ router.post('/:id/cancel', optionalAuth, async (req, res, next) => {
     const hd = rows[0];
     if (!hd) return res.status(404).json({ message: 'Không tìm thấy đơn hàng!' });
 
-    const isStaff = req.user && ['Admin', 'Employee'].includes(req.user.vai_tro);
-    const isOwner =
-      (req.user && hd.ma_nguoi_dung === req.user.ma_nguoi_dung) ||
-      (req.guestSessionId && hd.guest_session_id === req.guestSessionId);
-    if (!isStaff && !isOwner) {
+    const isStaff = isStaffUser(req.user);
+    if (!canAccessOrder(req, hd)) {
       return res.status(403).json({ message: 'Bạn không có quyền hủy đơn hàng này!' });
     }
 
@@ -778,12 +772,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
     const hd = rows[0];
     if (!hd) return res.status(404).json({ message: 'Không tìm thấy hóa đơn!' });
 
-    const isStaff = req.user && ['Admin', 'Employee'].includes(req.user.vai_tro);
-    const isOwner =
-      (req.user && hd.ma_nguoi_dung === req.user.ma_nguoi_dung) ||
-      (req.guestSessionId && hd.guest_session_id === req.guestSessionId);
-
-    if (!isStaff && !isOwner) {
+    if (!canAccessOrder(req, hd)) {
       return res.status(403).json({ message: 'Bạn không có quyền xem đơn hàng này!' });
     }
 

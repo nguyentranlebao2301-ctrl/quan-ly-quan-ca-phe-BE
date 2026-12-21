@@ -6,18 +6,49 @@ import { serializeUser } from '../utils/rank.js';
 
 const router = Router();
 
+export const MIN_PASSWORD_LENGTH = 8;
+export const RESERVED_USERNAME_KEYWORDS = [
+  'admin',
+  'root',
+  'staff',
+  'system',
+  'moderator',
+  'superuser',
+  'nhanvien',
+  'quantri',
+  'manager',
+  'support',
+];
+
+export function isReservedUsername(username = '') {
+  const normalized = String(username).trim().toLowerCase();
+  return RESERVED_USERNAME_KEYWORDS.some((keyword) => normalized.includes(keyword));
+}
+
 // POST /api/auth/register
 router.post('/register', async (req, res, next) => {
   try {
     const { tenDangNhap, matKhau, email = '', soDienThoai = '', diaChi = '' } = req.body;
-    if (!tenDangNhap?.trim() || !matKhau?.trim()) {
+    if (
+      typeof tenDangNhap !== 'string' ||
+      typeof matKhau !== 'string' ||
+      !tenDangNhap.trim() ||
+      !matKhau.trim()
+    ) {
       return res.status(400).json({ message: 'Tên đăng nhập và mật khẩu không được để trống!' });
-    }
-    if (matKhau.length < 4) {
-      return res.status(400).json({ message: 'Mật khẩu phải có ít nhất 4 ký tự!' });
     }
 
     const cleanUsername = tenDangNhap.trim();
+    if (isReservedUsername(cleanUsername)) {
+      return res.status(400).json({ message: 'Tên đăng nhập không hợp lệ' });
+    }
+
+    if (matKhau.length < MIN_PASSWORD_LENGTH) {
+      return res
+        .status(400)
+        .json({ message: `Mật khẩu phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự!` });
+    }
+
     const exists = await query('SELECT 1 FROM nguoi_dung WHERE LOWER(ten_dang_nhap) = LOWER($1)', [
       cleanUsername,
     ]);
@@ -26,13 +57,20 @@ router.post('/register', async (req, res, next) => {
     }
 
     const hashed = await bcrypt.hash(matKhau, 10);
-    const vaiTro = cleanUsername.toLowerCase().includes('admin') ? 'Admin' : 'Customer';
+    const vaiTro = 'Customer';
 
     const { rows } = await query(
       `INSERT INTO nguoi_dung (ten_dang_nhap, mat_khau, email, so_dien_thoai, dia_chi, vai_tro, diem_tich_luy)
        VALUES ($1, $2, $3, $4, $5, $6, 0)
        RETURNING ma_nguoi_dung, ten_dang_nhap, email, so_dien_thoai, dia_chi, vai_tro, diem_tich_luy`,
-      [cleanUsername, hashed, email.trim(), soDienThoai.trim(), diaChi.trim(), vaiTro]
+      [
+        cleanUsername,
+        hashed,
+        String(email).trim(),
+        String(soDienThoai).trim(),
+        String(diaChi).trim(),
+        vaiTro,
+      ]
     );
 
     const user = rows[0];
@@ -146,9 +184,16 @@ router.put('/profile', requireAuth, async (req, res, next) => {
     if (!user) return res.status(404).json({ message: 'Không tìm thấy người dùng!' });
 
     let nextPasswordHash = user.mat_khau;
-    if (oldPassword && newPassword) {
-      if (newPassword.length < 4) {
-        return res.status(400).json({ message: 'Mật khẩu mới phải có ít nhất 4 ký tự!' });
+    if (oldPassword || newPassword) {
+      if (!oldPassword || !newPassword) {
+        return res
+          .status(400)
+          .json({ message: 'Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới!' });
+      }
+      if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+        return res
+          .status(400)
+          .json({ message: `Mật khẩu mới phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự!` });
       }
       const ok = await bcrypt.compare(oldPassword, user.mat_khau);
       if (!ok) {

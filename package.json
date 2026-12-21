@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "test": "node --test",
     "db:init": "node src/db/init.js",
     "db:seed": "node src/db/seed.js",
     "db:setup": "node src/db/init.js && node src/db/seed.js"

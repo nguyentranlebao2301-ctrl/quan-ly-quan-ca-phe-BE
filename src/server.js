@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import { env } from './config/env.js';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
@@ -24,7 +24,7 @@ const app = express();
 const server = http.createServer(app);
 
 const allowedOrigins = [
-  process.env.CLIENT_URL,
+  env.CLIENT_URL,
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:5174',
@@ -40,8 +40,9 @@ const corsOptions = {
 
 const io = new SocketIOServer(server, {
   cors: {
-    origin: '*',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    credentials: true,
   },
 });
 
@@ -93,7 +94,7 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = env.PORT;
 server.listen(PORT, () => {
   console.log(`☕ Aura Cafe Backend đang chạy tại http://localhost:${PORT}`);
 });

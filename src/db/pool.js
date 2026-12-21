@@ -1,19 +1,14 @@
-import 'dotenv/config';
 import pg from 'pg';
+import { env } from '../config/env.js';
 
 const { Pool } = pg;
 
-if (!process.env.DATABASE_URL) {
-  console.error('❌ Thiếu biến môi trường DATABASE_URL trong file .env');
-  process.exit(1);
-}
-
 const isLocalDb =
-  process.env.DATABASE_URL.includes('localhost') ||
-  process.env.DATABASE_URL.includes('127.0.0.1');
+  env.DATABASE_URL.includes('localhost') ||
+  env.DATABASE_URL.includes('127.0.0.1');
 
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: env.DATABASE_URL,
   ssl: isLocalDb ? false : { rejectUnauthorized: false },
   max: 10,
   idleTimeoutMillis: 30000,

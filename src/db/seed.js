@@ -1,21 +1,56 @@
 import bcrypt from 'bcryptjs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { pool, withTransaction } from './pool.js';
 
-async function seed() {
+export const MIN_ADMIN_PASSWORD_LENGTH = 8;
+
+export function resolveSeedAdminPassword(env = process.env) {
+  const envPassword = env.SEED_ADMIN_PASSWORD;
+  if (typeof envPassword === 'string' && envPassword.trim().length > 0) {
+    if (envPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
+      throw new Error(
+        `SEED_ADMIN_PASSWORD phải có ít nhất ${MIN_ADMIN_PASSWORD_LENGTH} ký tự.`
+      );
+    }
+    return envPassword;
+  }
+
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'Thiếu biến môi trường SEED_ADMIN_PASSWORD khi chạy seed ở môi trường production.'
+    );
+  }
+
+  return 'admin123';
+}
+
+export async function seed() {
+  const isProduction = process.env.NODE_ENV === 'production';
   console.log('🌱 Đang nạp dữ liệu mẫu Aura Cafe lên Neon...');
 
   try {
+    const adminPassword = resolveSeedAdminPassword(process.env);
+    const hasCustomAdminPassword =
+      typeof process.env.SEED_ADMIN_PASSWORD === 'string' &&
+      process.env.SEED_ADMIN_PASSWORD.trim().length > 0;
+
     await withTransaction(async (client) => {
-      // 1. Tài khoản mẫu (Admin, Employee, Customer)
-      const adminHash = await bcrypt.hash('admin123', 10);
-      const staffHash = await bcrypt.hash('staff123', 10);
-      const userHash = await bcrypt.hash('123456', 10);
+      // 1. Tài khoản Admin đầu tiên (chỉ tạo bằng seed) & tài khoản mẫu cho môi trường dev
+      const adminHash = await bcrypt.hash(adminPassword, 10);
 
       const users = [
         ['admin', adminHash, 'admin@auracafe.vn', '0901000001', '123 Nguyễn Huệ, Q.1, TP.HCM', 'Admin', 18000],
-        ['nhanvien', staffHash, 'staff@auracafe.vn', '0901000002', '45 Lê Lợi, Q.1, TP.HCM', 'Employee', 2500],
-        ['khachhang', userHash, 'khach@auracafe.vn', '0909123456', '88 Pasteur, Q.1, TP.HCM', 'Customer', 6200],
       ];
+
+      if (!isProduction) {
+        const staffHash = await bcrypt.hash('staff123', 10);
+        const userHash = await bcrypt.hash('123456', 10);
+        users.push(
+          ['nhanvien', staffHash, 'staff@auracafe.vn', '0901000002', '45 Lê Lợi, Q.1, TP.HCM', 'Employee', 2500],
+          ['khachhang', userHash, 'khach@auracafe.vn', '0909123456', '88 Pasteur, Q.1, TP.HCM', 'Customer', 6200]
+        );
+      }
 
       for (const u of users) {
         await client.query(
@@ -221,9 +256,17 @@ async function seed() {
     });
 
     console.log('✅ Nạp dữ liệu mẫu thành công!');
-    console.log('   👤 Admin:    admin / admin123');
-    console.log('   👤 Staff:    nhanvien / staff123');
-    console.log('   👤 Customer: khachhang / 123456');
+    if (isProduction) {
+      console.log('   👤 Admin:    admin (mật khẩu lấy từ SEED_ADMIN_PASSWORD)');
+    } else {
+      console.log(
+        `   👤 Admin:    admin / ${
+          hasCustomAdminPassword ? '(mật khẩu lấy từ SEED_ADMIN_PASSWORD)' : 'admin123'
+        }`
+      );
+      console.log('   👤 Staff:    nhanvien / staff123 (chỉ dùng cho môi trường dev)');
+      console.log('   👤 Customer: khachhang / 123456 (chỉ dùng cho môi trường dev)');
+    }
   } catch (err) {
     console.error('❌ Lỗi seed dữ liệu:', err);
     process.exitCode = 1;
@@ -232,5 +275,10 @@ async function seed() {
   }
 }
 
-seed();
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  seed();
+}
 
